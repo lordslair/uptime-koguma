@@ -7,4 +7,3 @@ config.yml
 *.db-shm
 __pycache__
 *.pyc
-inspiration.png
