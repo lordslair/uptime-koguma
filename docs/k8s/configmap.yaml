@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: koguma-config
+data:
+  config.yml: |
+    settings:
+      timeout: 10
+      retry: 1
+
+    services:
+      - name: Example
+        url: https://example.com
+        interval: 60
+      - name: OVHcloud
+        url: https://www.ovhcloud.com
+        interval: 60

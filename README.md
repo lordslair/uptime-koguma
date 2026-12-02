@@ -77,3 +77,7 @@ frontend/
 ## Roadmap (v2)
 
 TCP port checks · notifications (webhooks) · admin UI · ICMP ping
+
+## Kubernetes
+
+Manifests and instructions live in [`docs/k8s/`](docs/k8s/).

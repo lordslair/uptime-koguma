@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: koguma
+  labels:
+    app: koguma
+spec:
+  replicas: 1   # exactly one: checks run in-memory, don't duplicate them
+  selector:
+    matchLabels:
+      app: koguma
+  template:
+    metadata:
+      labels:
+        app: koguma
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: koguma
+          image: ghcr.io/your-user/uptime-koguma:latest   # replace with your registry
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/ready
+              port: 8000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: config
+          configMap:
+            name: koguma-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: koguma-data

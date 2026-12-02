@@ -1,0 +1,17 @@
+# Optional: expose the status page. Edit the host, then apply this file.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: koguma
+spec:
+  rules:
+    - host: status.example.com   # replace with your host
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: koguma
+                port:
+                  number: 80
