@@ -40,7 +40,7 @@ def main() -> None:
 
     storage = Storage(args.db)
     checker = Checker(str(config_path), storage)
-    app = create_app(storage, FRONTEND_DIR)
+    app = create_app(storage, FRONTEND_DIR, title_provider=lambda: checker.title)
     server = uvicorn.Config(app, host=args.host, port=args.port, log_level="info", access_log=False)
     log.info("uptime-koguma starting (db=%s, api=http://%s:%d)", args.db, args.host, args.port)
 

@@ -15,6 +15,8 @@ MIN_INTERVAL = 5
 DEFAULT_INTERVAL = 60
 DEFAULT_TIMEOUT = 10.0
 DEFAULT_RETRY = 1
+DEFAULT_TITLE = "uptime-koguma"
+MAX_TITLE = 100
 
 
 class ConfigError(Exception):
@@ -33,6 +35,7 @@ class AppConfig:
     timeout: float
     retry: int
     services: tuple[ServiceConfig, ...]
+    title: str = DEFAULT_TITLE
 
 
 def load_config(path: str | Path) -> AppConfig:
@@ -58,6 +61,9 @@ def load_config(path: str | Path) -> AppConfig:
     retry = int(settings.get("retry", DEFAULT_RETRY))
     if retry < 0:
         raise ConfigError("settings.retry must be >= 0")
+    title = str(settings.get("title", DEFAULT_TITLE)).strip()
+    if not title or len(title) > MAX_TITLE:
+        raise ConfigError(f"settings.title must be 1-{MAX_TITLE} characters")
 
     services_raw = raw.get("services") or []
     if not isinstance(services_raw, list):
@@ -83,7 +89,7 @@ def load_config(path: str | Path) -> AppConfig:
         services.append(ServiceConfig(name=name, url=url, interval=interval))
 
     logger.info("Config loaded: %d service(s)", len(services))
-    return AppConfig(timeout=timeout, retry=retry, services=tuple(services))
+    return AppConfig(timeout=timeout, retry=retry, services=tuple(services), title=title)
 
 
 def file_digest(path: str | Path) -> str | None:

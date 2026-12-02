@@ -8,7 +8,7 @@ import time
 
 import httpx
 
-from .config import AppConfig, ConfigError, ServiceConfig, file_digest, load_config
+from .config import AppConfig, ConfigError, DEFAULT_TITLE, ServiceConfig, file_digest, load_config
 from .storage import Storage
 
 logger = logging.getLogger(__name__)
@@ -59,6 +59,11 @@ class Checker:
         self._config: AppConfig | None = None
         self._tasks: dict[str, asyncio.Task] = {}
         self._client: httpx.AsyncClient | None = None
+
+    @property
+    def title(self) -> str:
+        """Current page title from the config; default until first load."""
+        return self._config.title if self._config else DEFAULT_TITLE
 
     async def run(self) -> None:
         self._config = load_config(self._config_path)

@@ -13,7 +13,8 @@ from .storage import Storage, WINDOW_BUCKETS, WINDOW_SECONDS
 WINDOWS = ("1h", "24h", "7d", "30d")
 
 
-def create_app(storage: Storage, frontend_dir: Path | None = None) -> FastAPI:
+def create_app(storage: Storage, frontend_dir: Path | None = None,
+               title_provider=None) -> FastAPI:
     app = FastAPI(title="uptime-koguma", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.get("/api/health")
@@ -55,7 +56,12 @@ def create_app(storage: Storage, frontend_dir: Path | None = None) -> FastAPI:
                 },
                 "bars": storage.window_bars(svc["id"], bucket_size, n_buckets, now),
             })
-        return {"generated_at": now, "window": window, "services": services}
+        return {
+            "title": title_provider() if title_provider else "uptime-koguma",
+            "generated_at": now,
+            "window": window,
+            "services": services,
+        }
 
     if frontend_dir is not None and frontend_dir.is_dir():
         app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")

@@ -171,7 +171,26 @@ function renderSummary(services, generatedAt) {
   els.summary.replaceChildren(dot, text);
 }
 
+/* page title, applied from the API payload */
+function applyTitle(title) {
+  document.title = title;
+  const h1 = document.querySelector("header h1");
+  const logo = document.createElement("span");
+  logo.className = "logo";
+  logo.textContent = "🐻";
+  if (title === "uptime-koguma") {
+    h1.replaceChildren(logo, " uptime-");
+    const accent = document.createElement("span");
+    accent.className = "accent";
+    accent.textContent = "koguma";
+    h1.append(accent);
+  } else {
+    h1.replaceChildren(logo, " ", title);
+  }
+}
+
 function render(data) {
+  applyTitle(data.title);
   renderSummary(data.services, data.generated_at);
 
   els.count.textContent = `(${data.services.length})`;

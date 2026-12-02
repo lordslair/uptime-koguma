@@ -71,6 +71,26 @@ def test_invalid_entries(tmp_path, content):
         load_config(write(tmp_path, content))
 
 
+def test_title_default(tmp_path):
+    assert load_config(write(tmp_path, "services: []\n")).title == "uptime-koguma"
+
+
+def test_title_custom(tmp_path):
+    cfg = load_config(write(tmp_path, "settings:\n  title: My Status\nservices: []\n"))
+    assert cfg.title == "My Status"
+
+
+def test_title_stripped(tmp_path):
+    cfg = load_config(write(tmp_path, "settings:\n  title: '  Padded  '\nservices: []\n"))
+    assert cfg.title == "Padded"
+
+
+@pytest.mark.parametrize("title", ["", "   ", "x" * 101])
+def test_title_invalid(tmp_path, title):
+    with pytest.raises(ConfigError):
+        load_config(write(tmp_path, f"settings:\n  title: '{title}'\nservices: []\n"))
+
+
 def test_file_digest_changes_with_content(tmp_path):
     path = write(tmp_path, VALID)
     d1 = file_digest(path)

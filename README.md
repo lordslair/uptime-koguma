@@ -27,6 +27,7 @@ The database lives in `./data/` (bind-mounted, survives restarts); `config.yml` 
 settings:
   timeout: 10        # seconds per HTTP request
   retry: 1           # extra attempts before declaring "down"
+  title: uptime-koguma   # page title (browser tab + header)
 
 services:
   - name: My website

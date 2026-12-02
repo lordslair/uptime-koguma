@@ -82,6 +82,18 @@ def test_status_with_data(transport):
     assert len(svc["bars"]) == 60
 
 
+def test_status_title(transport):
+    r = call(transport[0], "/api/status")
+    assert r.json()["title"] == "uptime-koguma"  # default when no provider
+
+
+def test_status_title_custom(transport):
+    _, storage = transport
+    app = create_app(storage, title_provider=lambda: "My Status")
+    r = call(httpx.ASGITransport(app=app), "/api/status")
+    assert r.json()["title"] == "My Status"
+
+
 def test_status_invalid_window(transport):
     r = call(transport[0], "/api/status?window=15m")
     assert r.status_code == 400
