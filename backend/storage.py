@@ -157,3 +157,7 @@ class Storage:
 
     def close(self) -> None:
         self._db.close()
+
+    def check(self) -> None:
+        """Raise if the database is unreachable."""
+        self._db.execute("SELECT 1")

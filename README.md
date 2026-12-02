@@ -45,7 +45,19 @@ Per service: status badge, response time, latency sparkline, uptime bars, and up
 ## HTTP API
 
 - `GET /api/status?window=1h|24h|7d|30d` — everything the page renders
-- `GET /api/health` — liveness probe
+- `GET /api/health` — liveness (process answers)
+- `GET /api/ready` — readiness (database reachable)
+
+The Docker image ships a `HEALTHCHECK` (liveness on `/api/health`). For Kubernetes:
+
+```yaml
+livenessProbe:
+  httpGet: { path: /api/health, port: 8000 }
+  periodSeconds: 30
+readinessProbe:
+  httpGet: { path: /api/ready, port: 8000 }
+  periodSeconds: 10
+```
 
 ## Project structure
 

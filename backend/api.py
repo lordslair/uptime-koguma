@@ -18,7 +18,17 @@ def create_app(storage: Storage, frontend_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     async def health() -> dict:
+        """Liveness: the process answers, no dependency checked."""
         return {"ok": True}
+
+    @app.get("/api/ready")
+    async def ready() -> dict:
+        """Readiness: the process can serve, including its SQLite database."""
+        try:
+            storage.check()
+        except Exception:
+            raise HTTPException(status_code=503, detail="database unavailable")
+        return {"ready": True}
 
     @app.get("/api/status")
     async def status(window: str = "24h") -> dict:
