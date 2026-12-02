@@ -68,9 +68,16 @@ function sparkline(bars) {
     .join(" ");
   const area = `${line} L${coords[coords.length - 1][0].toFixed(1)} ${h}` +
                ` L${coords[0][0].toFixed(1)} ${h} Z`;
+  /* invisible hit zones: one full-height column per point, carrying its data */
+  const hits = pts.map((b, i) => {
+    const x = Math.max(0, Math.min(2 + i * step - step / 2, w - step));
+    return `<rect x="${x.toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${h}"` +
+           ` data-ts="${b.ts}" data-ms="${b.avg_ms}"/>`;
+  }).join("");
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">` +
          `<path class="spark-fill" d="${area}"/>` +
-         `<path class="spark-line" d="${line}"/></svg>`;
+         `<path class="spark-line" d="${line}"/>` +
+         hits + `</svg>`;
 }
 
 function renderBars(container, bars) {
@@ -199,6 +206,31 @@ function render(data) {
   els.updated.textContent =
     `Window: ${WINDOWS[currentWindow]} · refreshes every ${REFRESH_MS / 1000} s`;
 }
+
+/* floating tooltip for sparkline hover */
+const sparkTip = document.createElement("div");
+sparkTip.className = "spark-tip";
+sparkTip.hidden = true;
+document.body.append(sparkTip);
+
+function hideSparkTip() {
+  sparkTip.hidden = true;
+}
+
+els.grid.addEventListener("mousemove", (e) => {
+  const hit = e.target.closest("rect[data-ts]");
+  if (!hit) {
+    hideSparkTip();
+    return;
+  }
+  sparkTip.textContent =
+    `${fmtBarTime(Number(hit.dataset.ts))} · ${fmtLatency(Number(hit.dataset.ms))}`;
+  sparkTip.hidden = false;
+  const x = Math.min(e.clientX + 12, window.innerWidth - sparkTip.offsetWidth - 8);
+  sparkTip.style.left = `${x}px`;
+  sparkTip.style.top = `${e.clientY - 30}px`;
+});
+els.grid.addEventListener("mouseleave", hideSparkTip);
 
 /* ---- data loading ---- */
 
