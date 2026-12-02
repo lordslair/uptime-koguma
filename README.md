@@ -74,6 +74,13 @@ frontend/
 └── style.css
 ```
 
+## Development
+
+```bash
+make test          # run the test suite with the local venv
+make test-docker   # run it with Python 3.12 in a throwaway container
+```
+
 ## Roadmap (v2)
 
 TCP port checks · notifications (webhooks) · admin UI · ICMP ping
