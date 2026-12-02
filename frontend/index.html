@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>uptime-koguma</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1><span class="logo">🐻</span> uptime-<span class="accent">koguma</span></h1>
+    <div id="summary" class="summary" hidden></div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <h2>Services <span id="count"></span></h2>
+      <div class="windows" id="windows" role="group" aria-label="Time window">
+        <button data-w="1h">1H</button>
+        <button data-w="24h" class="active">24H</button>
+        <button data-w="7d">7D</button>
+        <button data-w="30d">30D</button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid"></div>
+    <p id="updated" class="updated"></p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

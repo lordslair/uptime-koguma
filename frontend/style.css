@@ -1,0 +1,185 @@
+:root {
+  --bg: #161719;
+  --card: #232527;
+  --card-border: #2e3134;
+  --text: #e5e7eb;
+  --text-dim: #9ca3af;
+  --green: #22c55e;
+  --green-soft: rgba(34, 197, 94, .18);
+  --orange: #f59e0b;
+  --orange-soft: rgba(245, 158, 11, .18);
+  --red: #ef4444;
+  --red-soft: rgba(239, 68, 68, .18);
+  --gray: #6b7280;
+  --bar-none: #3a3d40;
+  --spark: #93c5fd;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 24px 16px 48px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+header, main {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 22px;
+  letter-spacing: .02em;
+  margin: 4px 0 18px;
+}
+
+h1 .accent { color: var(--orange); }
+
+h1 .logo { font-size: 20px; margin-right: 4px; }
+
+/* summary banner */
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+  font-size: 17px;
+}
+
+.summary .dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex: none;
+}
+
+.summary.good { background: var(--green-soft); border: 1px solid rgba(34, 197, 94, .4); }
+.summary.warn { background: var(--orange-soft); border: 1px solid rgba(245, 158, 11, .4); }
+.summary.bad  { background: var(--red-soft);    border: 1px solid rgba(239, 68, 68, .5); }
+
+.summary small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+/* toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.toolbar h2 { margin: 0; font-size: 18px; }
+.toolbar h2 span { color: var(--text-dim); font-weight: 400; }
+
+.windows button {
+  background: var(--card);
+  color: var(--text-dim);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.windows button + button { margin-left: -1px; }
+.windows button:first-child { border-radius: 8px 0 0 8px; }
+.windows button:last-child { border-radius: 0 8px 8px 0; }
+
+.windows button.active {
+  background: #3a3d40;
+  color: var(--text);
+}
+
+/* grid of cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 18px 20px 16px;
+}
+
+.card h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  word-break: break-word;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.badge.up      { background: var(--green-soft); color: var(--green); }
+.badge.down    { background: var(--red-soft);   color: var(--red); }
+.badge.pending { background: rgba(107, 114, 128, .18); color: var(--text-dim); }
+
+.latency { margin-bottom: 6px; }
+
+.latency strong { font-size: 28px; font-weight: 700; }
+
+.latency span { color: var(--text-dim); font-size: 13px; margin-left: 6px; }
+
+.spark { display: block; height: 38px; margin: 2px 0 8px; }
+.spark svg { width: 100%; height: 38px; display: block; }
+.spark .spark-line { fill: none; stroke: var(--spark); stroke-width: 1.5; }
+.spark .spark-fill { fill: var(--spark); opacity: .12; stroke: none; }
+
+/* uptime bars */
+.bars {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 10px;
+}
+
+.bars span {
+  flex: 1;
+  min-width: 2px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+.bars .ok   { background: var(--green); }
+.bars .warn { background: var(--orange); }
+.bars .fail { background: var(--red); }
+.bars .none { background: var(--bar-none); }
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.updated {
+  color: var(--text-dim);
+  font-size: 12px;
+  text-align: center;
+  margin-top: 22px;
+}
