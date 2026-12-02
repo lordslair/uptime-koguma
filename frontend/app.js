@@ -51,10 +51,13 @@ function windowAvg(bars) {
 
 /* ---- rendering ---- */
 
+const SPARK_W = 120;
+const SPARK_H = 38;
+
 function sparkline(bars) {
   const pts = bars.filter((b) => b && b.avg_ms != null);
   if (pts.length < 2) return null;
-  const w = 120, h = 38;
+  const w = SPARK_W, h = SPARK_H;
   const vals = pts.map((b) => b.avg_ms);
   const min = Math.min(...vals), max = Math.max(...vals);
   const span = (max - min) || 1;
@@ -72,7 +75,8 @@ function sparkline(bars) {
   const hits = pts.map((b, i) => {
     const x = Math.max(0, Math.min(2 + i * step - step / 2, w - step));
     return `<rect x="${x.toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${h}"` +
-           ` data-ts="${b.ts}" data-ms="${b.avg_ms}"/>`;
+           ` data-ts="${b.ts}" data-ms="${b.avg_ms}"` +
+           ` data-x="${coords[i][0].toFixed(1)}" data-y="${coords[i][1].toFixed(1)}"/>`;
   }).join("");
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">` +
          `<path class="spark-fill" d="${area}"/>` +
@@ -129,7 +133,9 @@ function renderService(s) {
   if (sparkSvg) {
     const spark = document.createElement("div");
     spark.className = "spark";
-    spark.innerHTML = sparkSvg; /* numbers only, safe */
+    /* numbers only in the svg markup, safe for innerHTML */
+    spark.innerHTML = sparkSvg +
+      '<div class="spark-vline"></div><div class="spark-dot"></div>';
     card.append(spark);
   }
 
@@ -207,22 +213,45 @@ function render(data) {
     `Window: ${WINDOWS[currentWindow]} · refreshes every ${REFRESH_MS / 1000} s`;
 }
 
-/* floating tooltip for sparkline hover */
+/* floating tooltip + cursor (dashed line and dot) for sparkline hover */
 const sparkTip = document.createElement("div");
 sparkTip.className = "spark-tip";
 sparkTip.hidden = true;
 document.body.append(sparkTip);
 
-function hideSparkTip() {
+let sparkCursorBox = null;
+
+function hideSparkFx() {
   sparkTip.hidden = true;
+  if (sparkCursorBox) {
+    sparkCursorBox.querySelector(".spark-vline").classList.remove("on");
+    sparkCursorBox.querySelector(".spark-dot").classList.remove("on");
+    sparkCursorBox = null;
+  }
+}
+
+function showSparkCursor(sparkBox, fx, fy) {
+  if (sparkBox !== sparkCursorBox) {
+    hideSparkFx();
+    sparkCursorBox = sparkBox;
+  }
+  const left = `${(fx / SPARK_W) * 100}%`;
+  const vline = sparkBox.querySelector(".spark-vline");
+  const dot = sparkBox.querySelector(".spark-dot");
+  vline.style.left = left;
+  dot.style.left = left;
+  dot.style.top = `${(fy / SPARK_H) * 100}%`;
+  vline.classList.add("on");
+  dot.classList.add("on");
 }
 
 els.grid.addEventListener("mousemove", (e) => {
   const hit = e.target.closest("rect[data-ts]");
   if (!hit) {
-    hideSparkTip();
+    hideSparkFx();
     return;
   }
+  showSparkCursor(hit.closest(".spark"), Number(hit.dataset.x), Number(hit.dataset.y));
   sparkTip.textContent =
     `${fmtBarTime(Number(hit.dataset.ts))} · ${fmtLatency(Number(hit.dataset.ms))}`;
   sparkTip.hidden = false;
@@ -230,7 +259,7 @@ els.grid.addEventListener("mousemove", (e) => {
   sparkTip.style.left = `${x}px`;
   sparkTip.style.top = `${e.clientY - 30}px`;
 });
-els.grid.addEventListener("mouseleave", hideSparkTip);
+els.grid.addEventListener("mouseleave", hideSparkFx);
 
 /* ---- data loading ---- */
 
