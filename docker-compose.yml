@@ -1,0 +1,9 @@
+services:
+  koguma:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config.yml:/app/config/config.yml:ro
+      - ./data:/app/data
+    restart: unless-stopped

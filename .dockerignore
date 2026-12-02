@@ -1,0 +1,10 @@
+.git
+.venv
+data
+config.yml
+*.db
+*.db-wal
+*.db-shm
+__pycache__
+*.pyc
+inspiration.png
