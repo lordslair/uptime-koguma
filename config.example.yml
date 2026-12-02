@@ -1,0 +1,14 @@
+# uptime-koguma configuration
+# Copy this file to config.yml and edit it.
+
+settings:
+  # Timeout in seconds for each HTTP request
+  timeout: 10
+  # Extra attempts after the first one before declaring the service down
+  retry: 1
+
+services:
+  - name: Example
+    url: https://example.com
+    # Seconds between two checks (minimum 5)
+    interval: 60

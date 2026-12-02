@@ -1,0 +1,95 @@
+"""Loading and validation of the YAML configuration."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+logger = logging.getLogger(__name__)
+
+MIN_INTERVAL = 5
+DEFAULT_INTERVAL = 60
+DEFAULT_TIMEOUT = 10.0
+DEFAULT_RETRY = 1
+
+
+class ConfigError(Exception):
+    """Invalid configuration."""
+
+
+@dataclass(frozen=True)
+class ServiceConfig:
+    name: str
+    url: str
+    interval: int
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    timeout: float
+    retry: int
+    services: tuple[ServiceConfig, ...]
+
+
+def load_config(path: str | Path) -> AppConfig:
+    """Load and validate the YAML config file. Raises ConfigError if invalid."""
+    path = Path(path)
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise ConfigError(f"Config file not found: {path}") from exc
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"Invalid YAML in {path}: {exc}") from exc
+
+    if not isinstance(raw, dict):
+        raise ConfigError("Config root must be a mapping")
+
+    settings = raw.get("settings") or {}
+    if not isinstance(settings, dict):
+        raise ConfigError("'settings' must be a mapping")
+
+    timeout = float(settings.get("timeout", DEFAULT_TIMEOUT))
+    if timeout <= 0:
+        raise ConfigError("settings.timeout must be > 0")
+    retry = int(settings.get("retry", DEFAULT_RETRY))
+    if retry < 0:
+        raise ConfigError("settings.retry must be >= 0")
+
+    services_raw = raw.get("services") or []
+    if not isinstance(services_raw, list):
+        raise ConfigError("'services' must be a list")
+
+    services: list[ServiceConfig] = []
+    seen: set[str] = set()
+    for i, entry in enumerate(services_raw):
+        if not isinstance(entry, dict):
+            raise ConfigError(f"services[{i}] must be a mapping")
+        name = str(entry.get("name", "")).strip()
+        url = str(entry.get("url", "")).strip()
+        interval = int(entry.get("interval", DEFAULT_INTERVAL))
+        if not name:
+            raise ConfigError(f"services[{i}]: 'name' is required")
+        if name in seen:
+            raise ConfigError(f"services[{i}]: duplicate name {name!r}")
+        seen.add(name)
+        if not url.startswith(("http://", "https://")):
+            raise ConfigError(f"services[{i}] ({name}): 'url' must start with http:// or https://")
+        if interval < MIN_INTERVAL:
+            raise ConfigError(f"services[{i}] ({name}): interval must be >= {MIN_INTERVAL}s")
+        services.append(ServiceConfig(name=name, url=url, interval=interval))
+
+    logger.info("Config loaded: %d service(s)", len(services))
+    return AppConfig(timeout=timeout, retry=retry, services=tuple(services))
+
+
+def file_digest(path: str | Path) -> str | None:
+    """Return a digest of the file content, or None if unreadable."""
+    path = Path(path)
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
