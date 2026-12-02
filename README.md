@@ -1,0 +1,67 @@
+# 🐻 uptime-koguma
+
+A minimal, self-hosted status page — a tiny homage to [Uptime Kuma](https://github.com/louislam/uptime-kuma) ("koguma" is Japanese for a small bear cub).
+
+One Python process runs HTTP(S) checks in the background, stores results in SQLite, and serves a static status page (vanilla JS). Hot-reloaded YAML config, 30-day retention, aggregate-on-read design. No broker, no build step, no framework.
+
+## Quick start
+
+```bash
+cp config.example.yml config.yml   # then edit it
+docker compose up -d               # open http://localhost:8000
+```
+
+Or locally:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m backend.main   # open http://127.0.0.1:8000
+```
+
+The database lives in `./data/` (bind-mounted, survives restarts); `config.yml` is mounted read-only and reloaded within ~10 s when edited.
+
+## Configuration
+
+```yaml
+settings:
+  timeout: 10        # seconds per HTTP request
+  retry: 1           # extra attempts before declaring "down"
+
+services:
+  - name: My website
+    url: https://example.com
+    interval: 60     # seconds between checks (minimum 5)
+```
+
+- `name` must be unique; `url` must start with `http://` or `https://`
+- A check is **up** on any 2xx–3xx response, **down** on 4xx–5xx, timeout or connection error
+- Invalid YAML is ignored: the last known-good config keeps running
+
+## Status page
+
+Per service: status badge, response time, latency sparkline, uptime bars, and uptime % over 1 h / 24 h / 7 d / 30 d. The window selector re-queries the API; the page polls every 30 s.
+
+## HTTP API
+
+- `GET /api/status?window=1h|24h|7d|30d` — everything the page renders
+- `GET /api/health` — liveness probe
+
+## Project structure
+
+```
+backend/
+├── main.py           # entry point: checker + HTTP server, one asyncio loop
+├── config.py         # YAML loading, validation, hot-reload detection
+├── checker.py        # one asyncio task per service
+├── storage.py        # SQLite: checks, retention, bucket aggregation
+└── api.py            # FastAPI: /api/status, /api/health, static files
+frontend/
+├── index.html        # page skeleton
+├── app.js            # rendering + polling
+└── style.css
+```
+
+## Roadmap (v2)
+
+TCP port checks · notifications (webhooks) · admin UI · ICMP ping
