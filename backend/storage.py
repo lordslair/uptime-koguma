@@ -23,6 +23,21 @@ CREATE TABLE IF NOT EXISTS checks (
 CREATE INDEX IF NOT EXISTS idx_checks_service_ts ON checks(service_id, ts);
 """
 
+# window name -> (bucket size in seconds, number of buckets)
+# calibrated for ~60 bars displayed on the status page
+WINDOW_BUCKETS = {
+    "1h": (60.0, 60),            # 1 min
+    "24h": (1800.0, 48),         # 30 min
+    "7d": (3 * 3600.0, 56),      # 3 h
+    "30d": (12 * 3600.0, 60),    # 12 h
+}
+WINDOW_SECONDS = {
+    "1h": 3600.0,
+    "24h": 24 * 3600.0,
+    "7d": 7 * 24 * 3600.0,
+    "30d": 30 * 24 * 3600.0,
+}
+
 
 class Storage:
     def __init__(self, path: str | Path):
@@ -86,6 +101,59 @@ class Storage:
             "WHERE service_id = ? ORDER BY ts DESC LIMIT ?",
             (service_id, limit),
         ).fetchall()
+
+    # ---- aggregation (for the API) ----
+
+    def list_services(self) -> list[sqlite3.Row]:
+        return self._db.execute("SELECT id, name, url, interval FROM services ORDER BY name").fetchall()
+
+    def last_check(self, service_id: int) -> sqlite3.Row | None:
+        return self._db.execute(
+            "SELECT ts, status, latency_ms, error FROM checks "
+            "WHERE service_id = ? ORDER BY ts DESC LIMIT 1",
+            (service_id,),
+        ).fetchone()
+
+    def uptime_percent(self, service_id: int, window_seconds: float,
+                       now: float) -> float | None:
+        """Percentage of successful checks over the window; None if no data."""
+        row = self._db.execute(
+            "SELECT COUNT(*) AS n, SUM(status) AS up FROM checks "
+            "WHERE service_id = ? AND ts > ?",
+            (service_id, now - window_seconds),
+        ).fetchone()
+        if row["n"] == 0:
+            return None
+        return round(100.0 * row["up"] / row["n"], 2)
+
+    def window_bars(self, service_id: int, bucket_size: float, n_buckets: int,
+                    now: float) -> list[dict | None]:
+        """Aggregate checks into n_buckets buckets ending at now.
+
+        Returns a list of length n_buckets; empty buckets are None.
+        Each bar: {ts, checks, down, avg_ms}.
+        """
+        start = now - n_buckets * bucket_size
+        rows = self._db.execute(
+            """
+            SELECT CAST((ts - ?) / ? AS INTEGER) AS b,
+                   COUNT(*) AS n, SUM(status) AS up, AVG(latency_ms) AS avg_ms
+            FROM checks
+            WHERE service_id = ? AND ts >= ?
+            GROUP BY b
+            """,
+            (start, bucket_size, service_id, start),
+        ).fetchall()
+        bars: list[dict | None] = [None] * n_buckets
+        for row in rows:
+            b = min(max(row["b"], 0), n_buckets - 1)
+            bars[b] = {
+                "ts": start + b * bucket_size,
+                "checks": row["n"],
+                "down": row["n"] - row["up"],
+                "avg_ms": round(row["avg_ms"]) if row["avg_ms"] is not None else None,
+            }
+        return bars
 
     def close(self) -> None:
         self._db.close()
