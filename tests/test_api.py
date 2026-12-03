@@ -32,8 +32,8 @@ def call(transport, path: str, method: str = "GET") -> httpx.Response:
     return asyncio.run(_call())
 
 
-def add_service_with_checks(storage, name, checks, interval=60):
-    sid = storage.upsert_service(name, f"http://{name.lower()}/", interval)
+def add_service_with_checks(storage, name, checks, interval=60, service_type="http"):
+    sid = storage.upsert_service(name, f"http://{name.lower()}/", interval, service_type)
     for ts, up in checks:
         storage.record_check(sid, ts, up, 100, None if up else "HTTP 500")
     return sid
@@ -76,6 +76,7 @@ def test_status_with_data(transport):
     add_service_with_checks(storage, "OK", [(now - 20, True), (now - 10, False)])
     body = call(transport[0], "/api/status?window=1h").json()
     svc = body["services"][0]
+    assert svc["type"] == "http"
     assert svc["status"] == "down"           # last check was down
     assert svc["error"] == "HTTP 500"
     assert svc["uptime"]["1h"] == 50.0
@@ -92,6 +93,13 @@ def test_status_title_custom(transport):
     app = create_app(storage, title_provider=lambda: "My Status")
     r = call(httpx.ASGITransport(app=app), "/api/status")
     assert r.json()["title"] == "My Status"
+
+
+def test_status_type_badge_data(transport):
+    _, storage = transport
+    storage.upsert_service("Feed", "ws://feed/", 60, service_type="ws")
+    body = call(transport[0], "/api/status").json()
+    assert body["services"][0]["type"] == "ws"
 
 
 def test_status_invalid_window(transport):

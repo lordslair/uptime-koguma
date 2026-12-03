@@ -110,9 +110,20 @@ function renderService(s) {
   card.className = `card ${s.status}`;
   card.title = s.url;
 
+  const head = document.createElement("div");
+  head.className = "card-head";
+
   const h = document.createElement("h3");
   h.textContent = s.name;
-  card.append(h);
+  head.append(h);
+
+  const typeBadge = document.createElement("span");
+  typeBadge.className = "type-badge";
+  typeBadge.textContent = (s.type || "http").toUpperCase();
+  typeBadge.title = `check type: ${s.type || "http"}`;
+  head.append(typeBadge);
+
+  card.append(head);
 
   const badge = document.createElement("span");
   badge.className = `badge ${s.status}`;

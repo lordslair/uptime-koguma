@@ -203,7 +203,7 @@ class Checker:
             result = await CHECKERS[svc.type](self._client, svc.url, config.timeout, config.retry)
             ts = time.time()
             self._storage.record_check(
-                self._storage.upsert_service(svc.name, svc.url, svc.interval),
+                self._storage.upsert_service(svc.name, svc.url, svc.interval, svc.type),
                 ts, result.up, result.latency_ms, result.error,
             )
             if result.up:

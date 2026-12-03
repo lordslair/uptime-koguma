@@ -24,6 +24,45 @@ def test_upsert_service_insert_then_update(storage):
     assert storage.list_services() == [row]
 
 
+def test_upsert_service_type(storage):
+    storage.upsert_service("A", "http://a/", 60)                  # default http
+    storage.upsert_service("B", "ws://b/", 30, service_type="ws")
+    storage.upsert_service("C", "tcp://c:6379", 30, service_type="tcp")
+    types = {r["name"]: r["type"] for r in storage.list_services()}
+    assert types == {"A": "http", "B": "ws", "C": "tcp"}
+
+
+def test_migrates_old_database_without_type_column(tmp_path):
+    """A database created before the type column existed must be migrated."""
+    import sqlite3
+    path = tmp_path / "old.db"
+    db = sqlite3.connect(path)
+    db.executescript(
+        """
+        CREATE TABLE services (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            url TEXT NOT NULL,
+            interval INTEGER NOT NULL
+        );
+        INSERT INTO services (name, url, interval) VALUES ('Legacy', 'http://x/', 60);
+        """
+    )
+    db.commit()
+    db.close()
+
+    storage = Storage(path)
+    try:
+        rows = storage.list_services()
+        assert len(rows) == 1
+        assert rows[0]["type"] == "http"          # migrated with default
+        # the migrated database keeps working with typed services
+        storage.upsert_service("Legacy", "ws://x/", 60, service_type="ws")
+        assert storage.list_services()[0]["type"] == "ws"
+    finally:
+        storage.close()
+
+
 def test_record_and_recent_checks(storage):
     sid = storage.upsert_service("A", "http://a/", 60)
     storage.record_check(sid, ts=100.0, up=True, latency_ms=50, error=None)

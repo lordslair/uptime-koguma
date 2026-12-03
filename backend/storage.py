@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS services (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     url TEXT NOT NULL,
-    interval INTEGER NOT NULL
+    interval INTEGER NOT NULL,
+    type TEXT NOT NULL DEFAULT 'http'
 );
 CREATE TABLE IF NOT EXISTS checks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,16 +50,24 @@ class Storage:
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.executescript(SCHEMA)
+        # migration for databases created before the "type" column existed
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(services)")}
+        if "type" not in columns:
+            self._db.execute("ALTER TABLE services ADD COLUMN type TEXT NOT NULL DEFAULT 'http'")
+            self._db.commit()
         self._db.commit()
 
-    def upsert_service(self, name: str, url: str, interval: int) -> int:
+    def upsert_service(self, name: str, url: str, interval: int, service_type: str = "http") -> int:
         """Insert or update a service by name; returns its id."""
         self._db.execute(
             """
-            INSERT INTO services (name, url, interval) VALUES (?, ?, ?)
-            ON CONFLICT(name) DO UPDATE SET url = excluded.url, interval = excluded.interval
+            INSERT INTO services (name, url, interval, type) VALUES (?, ?, ?, ?)
+            ON CONFLICT(name) DO UPDATE SET
+                url = excluded.url,
+                interval = excluded.interval,
+                type = excluded.type
             """,
-            (name, url, interval),
+            (name, url, interval, service_type),
         )
         self._db.commit()
         # lastrowid is stale after ON CONFLICT DO UPDATE, so read the id back
@@ -79,7 +88,7 @@ class Storage:
             if row["name"] not in wanted:
                 self.remove_service(row["name"])
         for s in services:
-            self.upsert_service(s.name, s.url, s.interval)
+            self.upsert_service(s.name, s.url, s.interval, s.type)
 
     def record_check(self, service_id: int, ts: float, up: bool,
                      latency_ms: int | None, error: str | None) -> None:
@@ -105,7 +114,9 @@ class Storage:
     # ---- aggregation (for the API) ----
 
     def list_services(self) -> list[sqlite3.Row]:
-        return self._db.execute("SELECT id, name, url, interval FROM services ORDER BY name").fetchall()
+        return self._db.execute(
+            "SELECT id, name, url, interval, type FROM services ORDER BY name"
+        ).fetchall()
 
     def last_check(self, service_id: int) -> sqlite3.Row | None:
         return self._db.execute(
