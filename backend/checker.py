@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 
@@ -76,7 +77,41 @@ async def check_ws_once(client, url: str, timeout: float, retry: int) -> CheckRe
     return CheckResult(up=False, latency_ms=latency_ms, error=error)
 
 
-CHECKERS = {"http": check_once, "ws": check_ws_once}
+async def check_tcp_once(client, url: str, timeout: float, retry: int) -> CheckResult:
+    """TCP check: up when a connection to host:port succeeds.
+
+    `client` is unused but kept for uniform dispatch with check_once.
+    """
+    host, port = url.removeprefix("tcp://").rsplit(":", 1)
+    if host.startswith("[") and host.endswith("]"):  # IPv6 literal
+        host = host[1:-1]
+    port = int(port)
+    attempts = 1 + max(0, retry)
+    error: str | None = None
+    latency_ms: int | None = None
+    for attempt in range(attempts):
+        start = time.perf_counter()
+        try:
+            _, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port), timeout=timeout
+            )
+            latency_ms = round((time.perf_counter() - start) * 1000)
+            writer.close()
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(writer.wait_closed(), 2)
+            return CheckResult(up=True, latency_ms=latency_ms)
+        except asyncio.TimeoutError:
+            latency_ms = round((time.perf_counter() - start) * 1000)
+            error = "Connection timeout"
+        except OSError as exc:
+            latency_ms = round((time.perf_counter() - start) * 1000)
+            error = type(exc).__name__
+        if attempt < attempts - 1:
+            await asyncio.sleep(RETRY_DELAY)
+    return CheckResult(up=False, latency_ms=latency_ms, error=error)
+
+
+CHECKERS = {"http": check_once, "ws": check_ws_once, "tcp": check_tcp_once}
 
 
 class Checker:

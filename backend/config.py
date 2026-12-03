@@ -22,6 +22,7 @@ MAX_TITLE = 100
 CHECK_TYPES = {
     "http": ("http://", "https://"),
     "ws": ("ws://", "wss://"),
+    "tcp": ("tcp://",),
 }
 
 
@@ -100,6 +101,12 @@ def load_config(path: str | Path) -> AppConfig:
                 f"services[{i}] ({name}): 'url' must start with "
                 f"{' or '.join(schemes)} for type {service_type}"
             )
+        if service_type == "tcp":
+            host, _, port = url[len("tcp://"):].rpartition(":")
+            if not host or not port.isdigit() or not 1 <= int(port) <= 65535:
+                raise ConfigError(
+                    f"services[{i}] ({name}): 'url' must be tcp://host:port"
+                )
         if interval < MIN_INTERVAL:
             raise ConfigError(f"services[{i}] ({name}): interval must be >= {MIN_INTERVAL}s")
         services.append(ServiceConfig(name=name, url=url, interval=interval, type=service_type))

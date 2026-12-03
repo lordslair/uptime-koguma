@@ -64,6 +64,9 @@ def test_root_must_be_mapping(tmp_path):
     "services:\n  - name: A\n    url: ws://x/\n",            # ws:// URL with default type http
     "services:\n  - name: A\n    type: ws\n    url: http://x/\n",  # http:// URL with type ws
     "services:\n  - name: A\n    type: icmp\n    url: http://x/\n",  # unknown type
+    "services:\n  - name: A\n    type: tcp\n    url: tcp://db/\n",        # tcp without port
+    "services:\n  - name: A\n    type: tcp\n    url: tcp://db:99999/\n",  # tcp port out of range
+    "services:\n  - name: A\n    type: tcp\n    url: tcp://db:abc/\n",    # tcp port not a number
     "services: not-a-list\n",                                # wrong type
     "settings: not-a-mapping\n",                             # wrong type
     "settings:\n  timeout: 0\n",                             # non-positive timeout
@@ -80,6 +83,14 @@ def test_ws_service(tmp_path):
     svc = cfg.services[0]
     assert svc.type == "ws"
     assert svc.url == "wss://x/ws"
+
+
+def test_tcp_service(tmp_path):
+    cfg = load_config(write(
+        tmp_path, "services:\n  - name: Redis\n    type: tcp\n    url: tcp://db:6379\n"))
+    svc = cfg.services[0]
+    assert svc.type == "tcp"
+    assert svc.url == "tcp://db:6379"
 
 
 def test_title_default(tmp_path):

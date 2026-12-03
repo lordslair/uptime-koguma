@@ -163,5 +163,65 @@ def test_ws_retry_exhausted(monkeypatch, install_ws_connect):
     assert fake.calls == 3
 
 
-def test_ws_dispatch_registered():
-    assert set(checker.CHECKERS) == {"http", "ws"}
+def test_dispatch_registered():
+    assert set(checker.CHECKERS) == {"http", "ws", "tcp"}
+
+
+# ---- TCP checks (mocked asyncio.open_connection) ----
+
+class FakeWriter:
+    def close(self):
+        pass
+
+    async def wait_closed(self):
+        return None
+
+
+@pytest.fixture
+def install_open_connection(monkeypatch):
+    def install(outcomes):
+        calls = []
+
+        async def fake_open_connection(host, port):
+            outcome = outcomes[min(len(calls), len(outcomes) - 1)]
+            calls.append((host, port))
+            if isinstance(outcome, Exception):
+                raise outcome
+            return None, FakeWriter()
+
+        monkeypatch.setattr(checker.asyncio, "open_connection", fake_open_connection)
+        return calls
+    return install
+
+
+def run_tcp_check(install, outcomes, retry=0):
+    calls = install(outcomes)
+    result = asyncio.run(checker.check_tcp_once(None, "tcp://db:6379", 5.0, retry))
+    return result, calls
+
+
+def test_tcp_up_on_connect(install_open_connection):
+    result, calls = run_tcp_check(install_open_connection, [None])
+    assert result.up is True
+    assert isinstance(result.latency_ms, int)
+    assert calls == [("db", 6379)]
+
+
+def test_tcp_down_on_refused(install_open_connection):
+    result, _ = run_tcp_check(install_open_connection, [ConnectionRefusedError()])
+    assert result.up is False
+    assert result.error == "ConnectionRefusedError"
+
+
+def test_tcp_down_on_timeout(install_open_connection):
+    result, _ = run_tcp_check(install_open_connection, [asyncio.TimeoutError()])
+    assert result.up is False
+    assert result.error == "Connection timeout"
+
+
+def test_tcp_retry_recovers(monkeypatch, install_open_connection):
+    monkeypatch.setattr(checker, "RETRY_DELAY", 0)
+    result, calls = run_tcp_check(
+        install_open_connection, [ConnectionRefusedError(), None], retry=1)
+    assert result.up is True
+    assert len(calls) == 2

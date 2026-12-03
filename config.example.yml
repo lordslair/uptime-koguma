@@ -19,3 +19,8 @@ services:
   #   type: ws
   #   url: wss://ws.example.com/feed
   #   interval: 60
+  # TCP check: type "tcp", URL tcp://host:port (up = port reachable)
+  # - name: Redis
+  #   type: tcp
+  #   url: tcp://redis.example.com:6379
+  #   interval: 60
