@@ -35,7 +35,7 @@ services:
     interval: 60     # seconds between checks (minimum 5)
 ```
 
-- `name` must be unique; `url` must start with `http://` or `https://`
+- `name` must be unique; `url` scheme must match `type`: `http` (default) → `http://`/`https://`, `ws` → `ws://`/`wss://` (up = WebSocket handshake completes within timeout)
 - A check is **up** on any 2xx–3xx response, **down** on 4xx–5xx, timeout or connection error
 - Invalid YAML is ignored: the last known-good config keeps running
 

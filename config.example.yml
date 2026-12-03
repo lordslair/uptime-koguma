@@ -14,3 +14,8 @@ services:
     url: https://example.com
     # Seconds between two checks (minimum 5)
     interval: 60
+  # WebSocket check: type "ws", URL starting with ws:// or wss://
+  # - name: Live feed
+  #   type: ws
+  #   url: wss://ws.example.com/feed
+  #   interval: 60

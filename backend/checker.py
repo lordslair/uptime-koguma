@@ -7,6 +7,7 @@ import logging
 import time
 
 import httpx
+import websockets
 
 from .config import AppConfig, ConfigError, DEFAULT_TITLE, ServiceConfig, file_digest, load_config
 from .storage import Storage
@@ -48,6 +49,34 @@ async def check_once(client: httpx.AsyncClient, url: str,
         if attempt < attempts - 1:
             await asyncio.sleep(RETRY_DELAY)
     return CheckResult(up=False, latency_ms=latency_ms, error=error)
+
+
+async def check_ws_once(client, url: str, timeout: float, retry: int) -> CheckResult:
+    """WebSocket check: up when the handshake completes within timeout.
+
+    `client` is unused but kept for uniform dispatch with check_once.
+    """
+    attempts = 1 + max(0, retry)
+    error: str | None = None
+    latency_ms: int | None = None
+    for attempt in range(attempts):
+        start = time.perf_counter()
+        try:
+            async with websockets.connect(url, open_timeout=timeout, close_timeout=2):
+                latency_ms = round((time.perf_counter() - start) * 1000)
+                return CheckResult(up=True, latency_ms=latency_ms)
+        except asyncio.TimeoutError:
+            latency_ms = round((time.perf_counter() - start) * 1000)
+            error = "Handshake timeout"
+        except (websockets.exceptions.WebSocketException, OSError) as exc:
+            latency_ms = round((time.perf_counter() - start) * 1000)
+            error = type(exc).__name__
+        if attempt < attempts - 1:
+            await asyncio.sleep(RETRY_DELAY)
+    return CheckResult(up=False, latency_ms=latency_ms, error=error)
+
+
+CHECKERS = {"http": check_once, "ws": check_ws_once}
 
 
 class Checker:
@@ -134,9 +163,9 @@ class Checker:
 
     async def _worker(self, svc: ServiceConfig, config: AppConfig) -> None:
         assert self._client is not None
-        logger.info("Checking %s (%s) every %ds", svc.name, svc.url, svc.interval)
+        logger.info("Checking %s [%s] (%s) every %ds", svc.name, svc.type, svc.url, svc.interval)
         while True:
-            result = await check_once(self._client, svc.url, config.timeout, config.retry)
+            result = await CHECKERS[svc.type](self._client, svc.url, config.timeout, config.retry)
             ts = time.time()
             self._storage.record_check(
                 self._storage.upsert_service(svc.name, svc.url, svc.interval),

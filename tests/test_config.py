@@ -61,6 +61,9 @@ def test_root_must_be_mapping(tmp_path):
     "services:\n  - name: A\n    url: http://x/\n  - name: A\n    url: http://y/\n",  # duplicate
     "services:\n  - name: A\n    url: http://x/\n    interval: 2\n",                  # below minimum
     "services:\n  - url: http://x/\n",                       # missing name
+    "services:\n  - name: A\n    url: ws://x/\n",            # ws:// URL with default type http
+    "services:\n  - name: A\n    type: ws\n    url: http://x/\n",  # http:// URL with type ws
+    "services:\n  - name: A\n    type: icmp\n    url: http://x/\n",  # unknown type
     "services: not-a-list\n",                                # wrong type
     "settings: not-a-mapping\n",                             # wrong type
     "settings:\n  timeout: 0\n",                             # non-positive timeout
@@ -69,6 +72,14 @@ def test_root_must_be_mapping(tmp_path):
 def test_invalid_entries(tmp_path, content):
     with pytest.raises(ConfigError):
         load_config(write(tmp_path, content))
+
+
+def test_ws_service(tmp_path):
+    cfg = load_config(write(
+        tmp_path, "services:\n  - name: WS\n    type: ws\n    url: wss://x/ws\n"))
+    svc = cfg.services[0]
+    assert svc.type == "ws"
+    assert svc.url == "wss://x/ws"
 
 
 def test_title_default(tmp_path):

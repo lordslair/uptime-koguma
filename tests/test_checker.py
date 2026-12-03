@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import httpx
+import websockets
 import pytest
 
 from backend import checker
@@ -80,3 +81,87 @@ def test_no_retry_single_call():
     result, client = run_check([FakeResponse(500)], retry=0)
     assert result.up is False
     assert client.calls == 1
+
+
+# ---- WebSocket checks (mocked websockets.connect) ----
+
+class FakeConnect:
+    """Scripted replacement for websockets.connect: each call walks the script."""
+
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+        self.calls = 0
+
+    def __call__(self, url, open_timeout=None, close_timeout=None):
+        outcome = self.outcomes[min(self.calls, len(self.outcomes) - 1)]
+        self.calls += 1
+
+        class CM:
+            async def __aenter__(self):
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+        return CM()
+
+
+@pytest.fixture
+def install_ws_connect(monkeypatch):
+    def install(outcomes):
+        fake = FakeConnect(outcomes)
+        monkeypatch.setattr(checker.websockets, "connect", fake)
+        return fake
+    return install
+
+
+def run_ws_check(install, outcomes, retry=0):
+    fake = install(outcomes)
+    result = asyncio.run(checker.check_ws_once(None, "ws://x/", 5.0, retry))
+    return result, fake
+
+
+def test_ws_up_on_handshake(install_ws_connect):
+    result, _ = run_ws_check(install_ws_connect, [None])
+    assert result.up is True
+    assert isinstance(result.latency_ms, int)
+
+
+def test_ws_down_on_handshake_refused(install_ws_connect):
+    result, _ = run_ws_check(install_ws_connect,
+                             [websockets.exceptions.InvalidHandshake("no")])
+    assert result.up is False
+    assert result.error == "InvalidHandshake"
+
+
+def test_ws_down_on_connection_error(install_ws_connect):
+    result, _ = run_ws_check(install_ws_connect, [OSError("refused")])
+    assert result.up is False
+    assert result.error == "OSError"
+
+
+def test_ws_down_on_timeout(install_ws_connect):
+    result, _ = run_ws_check(install_ws_connect, [asyncio.TimeoutError()])
+    assert result.up is False
+    assert result.error == "Handshake timeout"
+
+
+def test_ws_retry_recovers(monkeypatch, install_ws_connect):
+    monkeypatch.setattr(checker, "RETRY_DELAY", 0)
+    result, fake = run_ws_check(
+        install_ws_connect, [websockets.exceptions.InvalidHandshake("no"), None], retry=1)
+    assert result.up is True
+    assert fake.calls == 2
+
+
+def test_ws_retry_exhausted(monkeypatch, install_ws_connect):
+    monkeypatch.setattr(checker, "RETRY_DELAY", 0)
+    result, fake = run_ws_check(install_ws_connect, [OSError("refused")], retry=2)
+    assert result.up is False
+    assert fake.calls == 3
+
+
+def test_ws_dispatch_registered():
+    assert set(checker.CHECKERS) == {"http", "ws"}

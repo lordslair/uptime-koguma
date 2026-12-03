@@ -18,6 +18,12 @@ DEFAULT_RETRY = 1
 DEFAULT_TITLE = "uptime-koguma"
 MAX_TITLE = 100
 
+# check type -> allowed URL schemes
+CHECK_TYPES = {
+    "http": ("http://", "https://"),
+    "ws": ("ws://", "wss://"),
+}
+
 
 class ConfigError(Exception):
     """Invalid configuration."""
@@ -28,6 +34,7 @@ class ServiceConfig:
     name: str
     url: str
     interval: int
+    type: str = "http"
 
 
 @dataclass(frozen=True)
@@ -82,11 +89,20 @@ def load_config(path: str | Path) -> AppConfig:
         if name in seen:
             raise ConfigError(f"services[{i}]: duplicate name {name!r}")
         seen.add(name)
-        if not url.startswith(("http://", "https://")):
-            raise ConfigError(f"services[{i}] ({name}): 'url' must start with http:// or https://")
+        service_type = str(entry.get("type", "http")).strip().lower()
+        if service_type not in CHECK_TYPES:
+            raise ConfigError(
+                f"services[{i}] ({name}): type must be one of {', '.join(CHECK_TYPES)}"
+            )
+        schemes = CHECK_TYPES[service_type]
+        if not url.startswith(schemes):
+            raise ConfigError(
+                f"services[{i}] ({name}): 'url' must start with "
+                f"{' or '.join(schemes)} for type {service_type}"
+            )
         if interval < MIN_INTERVAL:
             raise ConfigError(f"services[{i}] ({name}): interval must be >= {MIN_INTERVAL}s")
-        services.append(ServiceConfig(name=name, url=url, interval=interval))
+        services.append(ServiceConfig(name=name, url=url, interval=interval, type=service_type))
 
     logger.info("Config loaded: %d service(s)", len(services))
     return AppConfig(timeout=timeout, retry=retry, services=tuple(services), title=title)
