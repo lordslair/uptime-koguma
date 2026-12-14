@@ -119,8 +119,9 @@ function renderService(s) {
 
   const typeBadge = document.createElement("span");
   typeBadge.className = "type-badge";
-  typeBadge.textContent = (s.type || "http").toUpperCase();
-  typeBadge.title = `check type: ${s.type || "http"}`;
+  const kind = (s.type || "http").toUpperCase() + (s.probe ? "+PROBE" : "");
+  typeBadge.textContent = kind;
+  typeBadge.title = `check type: ${kind.toLowerCase()}`;
   head.append(typeBadge);
 
   card.append(head);

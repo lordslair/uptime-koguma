@@ -223,7 +223,10 @@ class Checker:
             )
             ts = time.time()
             self._storage.record_check(
-                self._storage.upsert_service(svc.name, svc.url, svc.interval, svc.type),
+                self._storage.upsert_service(
+                    svc.name, svc.url, svc.interval, svc.type,
+                    1 if svc.send is not None else 0,
+                ),
                 ts, result.up, result.latency_ms, result.error,
             )
             if result.up:

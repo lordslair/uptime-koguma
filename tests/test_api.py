@@ -98,8 +98,11 @@ def test_status_title_custom(transport):
 def test_status_type_badge_data(transport):
     _, storage = transport
     storage.upsert_service("Feed", "ws://feed/", 60, service_type="ws")
+    storage.upsert_service("Redis", "tcp://r:6379", 60, service_type="tcp", probe=1)
     body = call(transport[0], "/api/status").json()
-    assert body["services"][0]["type"] == "ws"
+    by_name = {s["name"]: s for s in body["services"]}
+    assert by_name["Feed"]["type"] == "ws" and by_name["Feed"]["probe"] is False
+    assert by_name["Redis"]["probe"] is True
 
 
 def test_status_invalid_window(transport):

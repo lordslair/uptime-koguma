@@ -28,12 +28,16 @@ def test_upsert_service_type(storage):
     storage.upsert_service("A", "http://a/", 60)                  # default http
     storage.upsert_service("B", "ws://b/", 30, service_type="ws")
     storage.upsert_service("C", "tcp://c:6379", 30, service_type="tcp")
-    types = {r["name"]: r["type"] for r in storage.list_services()}
-    assert types == {"A": "http", "B": "ws", "C": "tcp"}
+    storage.upsert_service("D", "tcp://d:6379", 30, service_type="tcp", probe=1)
+    rows = {r["name"]: r for r in storage.list_services()}
+    assert rows["A"]["type"] == "http" and rows["A"]["probe"] == 0
+    assert rows["B"]["type"] == "ws"
+    assert rows["C"]["type"] == "tcp" and rows["C"]["probe"] == 0
+    assert rows["D"]["probe"] == 1
 
 
 def test_migrates_old_database_without_type_column(tmp_path):
-    """A database created before the type column existed must be migrated."""
+    """A database created before the type/probe columns existed must be migrated."""
     import sqlite3
     path = tmp_path / "old.db"
     db = sqlite3.connect(path)
@@ -56,9 +60,12 @@ def test_migrates_old_database_without_type_column(tmp_path):
         rows = storage.list_services()
         assert len(rows) == 1
         assert rows[0]["type"] == "http"          # migrated with default
+        assert rows[0]["probe"] == 0
         # the migrated database keeps working with typed services
-        storage.upsert_service("Legacy", "ws://x/", 60, service_type="ws")
-        assert storage.list_services()[0]["type"] == "ws"
+        storage.upsert_service("Legacy", "tcp://x:6379", 60, service_type="tcp", probe=1)
+        row = storage.list_services()[0]
+        assert row["type"] == "tcp"
+        assert row["probe"] == 1
     finally:
         storage.close()
 

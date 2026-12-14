@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS services (
     name TEXT NOT NULL UNIQUE,
     url TEXT NOT NULL,
     interval INTEGER NOT NULL,
-    type TEXT NOT NULL DEFAULT 'http'
+    type TEXT NOT NULL DEFAULT 'http',
+    probe INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS checks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,24 +51,30 @@ class Storage:
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.executescript(SCHEMA)
-        # migration for databases created before the "type" column existed
+        # migrations for databases created before these columns existed
         columns = {row[1] for row in self._db.execute("PRAGMA table_info(services)")}
-        if "type" not in columns:
-            self._db.execute("ALTER TABLE services ADD COLUMN type TEXT NOT NULL DEFAULT 'http'")
-            self._db.commit()
+        for column, definition in (
+            ("type", "TEXT NOT NULL DEFAULT 'http'"),
+            ("probe", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if column not in columns:
+                self._db.execute(f"ALTER TABLE services ADD COLUMN {column} {definition}")
+        self._db.commit()
         self._db.commit()
 
-    def upsert_service(self, name: str, url: str, interval: int, service_type: str = "http") -> int:
+    def upsert_service(self, name: str, url: str, interval: int, service_type: str = "http",
+                       probe: int = 0) -> int:
         """Insert or update a service by name; returns its id."""
         self._db.execute(
             """
-            INSERT INTO services (name, url, interval, type) VALUES (?, ?, ?, ?)
+            INSERT INTO services (name, url, interval, type, probe) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(name) DO UPDATE SET
                 url = excluded.url,
                 interval = excluded.interval,
-                type = excluded.type
+                type = excluded.type,
+                probe = excluded.probe
             """,
-            (name, url, interval, service_type),
+            (name, url, interval, service_type, probe),
         )
         self._db.commit()
         # lastrowid is stale after ON CONFLICT DO UPDATE, so read the id back
@@ -88,7 +95,8 @@ class Storage:
             if row["name"] not in wanted:
                 self.remove_service(row["name"])
         for s in services:
-            self.upsert_service(s.name, s.url, s.interval, s.type)
+            self.upsert_service(s.name, s.url, s.interval, s.type,
+                                1 if s.send is not None else 0)
 
     def record_check(self, service_id: int, ts: float, up: bool,
                      latency_ms: int | None, error: str | None) -> None:
@@ -115,7 +123,7 @@ class Storage:
 
     def list_services(self) -> list[sqlite3.Row]:
         return self._db.execute(
-            "SELECT id, name, url, interval, type FROM services ORDER BY name"
+            "SELECT id, name, url, interval, type, probe FROM services ORDER BY name"
         ).fetchall()
 
     def last_check(self, service_id: int) -> sqlite3.Row | None:
