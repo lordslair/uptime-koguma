@@ -9,6 +9,7 @@ import websockets
 import pytest
 
 from backend import checker
+from backend.config import ServiceConfig
 
 
 class FakeResponse:
@@ -165,6 +166,14 @@ def test_ws_retry_exhausted(monkeypatch, install_ws_connect):
 
 def test_dispatch_registered():
     assert set(checker.CHECKERS) == {"http", "ws", "tcp"}
+
+
+def test_check_label_distinguishes_probe():
+    plain = ServiceConfig(name="A", url="tcp://db:6379", interval=60, type="tcp")
+    probe = ServiceConfig(name="A", url="tcp://db:6379", interval=60, type="tcp",
+                          send="PING\r\n", expect="+PONG")
+    assert checker.check_label(plain) == "tcp"
+    assert checker.check_label(probe) == "tcp+probe"
 
 
 # ---- TCP checks (mocked asyncio.open_connection) ----

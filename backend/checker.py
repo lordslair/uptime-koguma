@@ -10,7 +10,7 @@ import time
 import httpx
 import websockets
 
-from .config import AppConfig, ConfigError, DEFAULT_TITLE, ServiceConfig, file_digest, load_config
+from .config import AppConfig, ConfigError, DEFAULT_TITLE, ServiceConfig, file_digest, load_config  # noqa: F401 (ServiceConfig re-exported for check_label)
 from .storage import Storage
 
 logger = logging.getLogger(__name__)
@@ -125,6 +125,11 @@ async def check_tcp_once(client, url: str, timeout: float, retry: int,
 CHECKERS = {"http": check_once, "ws": check_ws_once, "tcp": check_tcp_once}
 
 
+def check_label(svc: ServiceConfig) -> str:
+    """Type label for logs: 'tcp' vs 'tcp+probe' when send/expect are set."""
+    return svc.type if svc.send is None else f"{svc.type}+probe"
+
+
 class Checker:
     """Runs check tasks for every configured service and reloads the config on change."""
 
@@ -209,7 +214,8 @@ class Checker:
 
     async def _worker(self, svc: ServiceConfig, config: AppConfig) -> None:
         assert self._client is not None
-        logger.info("Checking %s [%s] (%s) every %ds", svc.name, svc.type, svc.url, svc.interval)
+        logger.info("Checking %s [%s] (%s) every %ds",
+                    svc.name, check_label(svc), svc.url, svc.interval)
         while True:
             result = await CHECKERS[svc.type](
                 self._client, svc.url, config.timeout, config.retry,
