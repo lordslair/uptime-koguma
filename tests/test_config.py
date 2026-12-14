@@ -67,6 +67,9 @@ def test_root_must_be_mapping(tmp_path):
     "services:\n  - name: A\n    type: tcp\n    url: tcp://db/\n",        # tcp without port
     "services:\n  - name: A\n    type: tcp\n    url: tcp://db:99999/\n",  # tcp port out of range
     "services:\n  - name: A\n    type: tcp\n    url: tcp://db:abc/\n",    # tcp port not a number
+    "services:\n  - name: A\n    type: tcp\n    url: tcp://db:6379\n    send: \"PING\\r\\n\"\n",  # send without expect
+    "services:\n  - name: A\n    type: tcp\n    url: tcp://db:6379\n    expect: \"+PONG\"\n",     # expect without send
+    "services:\n  - name: A\n    url: http://x/\n    send: \"PING\\r\\n\"\n    expect: \"+PONG\"\n",  # send/expect on http type
     "services: not-a-list\n",                                # wrong type
     "settings: not-a-mapping\n",                             # wrong type
     "settings:\n  timeout: 0\n",                             # non-positive timeout
@@ -91,6 +94,21 @@ def test_tcp_service(tmp_path):
     svc = cfg.services[0]
     assert svc.type == "tcp"
     assert svc.url == "tcp://db:6379"
+    assert svc.send is None and svc.expect is None
+
+
+def test_tcp_service_with_probe(tmp_path):
+    cfg = load_config(write(tmp_path, "\n".join([
+        "services:",
+        "  - name: Redis",
+        "    type: tcp",
+        "    url: tcp://db:6379",
+        '    send: "PING\\r\\n"',
+        '    expect: "+PONG"',
+    ])))
+    svc = cfg.services[0]
+    assert svc.send == "PING\r\n"   # YAML unescapes CRLF in double quotes
+    assert svc.expect == "+PONG"
 
 
 def test_title_default(tmp_path):

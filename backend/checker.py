@@ -77,10 +77,13 @@ async def check_ws_once(client, url: str, timeout: float, retry: int) -> CheckRe
     return CheckResult(up=False, latency_ms=latency_ms, error=error)
 
 
-async def check_tcp_once(client, url: str, timeout: float, retry: int) -> CheckResult:
-    """TCP check: up when a connection to host:port succeeds.
+async def check_tcp_once(client, url: str, timeout: float, retry: int,
+                         send: str | None = None, expect: str | None = None) -> CheckResult:
+    """TCP check: up when a connection (and optional probe) succeeds.
 
-    `client` is unused but kept for uniform dispatch with check_once.
+    With `send`/`expect`, a probe is written and the response must contain
+    `expect` (e.g. Redis PING -> +PONG). `client` is unused, kept for
+    uniform dispatch with check_once.
     """
     host, port = url.removeprefix("tcp://").rsplit(":", 1)
     if host.startswith("[") and host.endswith("]"):  # IPv6 literal
@@ -92,17 +95,25 @@ async def check_tcp_once(client, url: str, timeout: float, retry: int) -> CheckR
     for attempt in range(attempts):
         start = time.perf_counter()
         try:
-            _, writer = await asyncio.wait_for(
+            reader, writer = await asyncio.wait_for(
                 asyncio.open_connection(host, port), timeout=timeout
             )
-            latency_ms = round((time.perf_counter() - start) * 1000)
-            writer.close()
-            with contextlib.suppress(Exception):
-                await asyncio.wait_for(writer.wait_closed(), 2)
-            return CheckResult(up=True, latency_ms=latency_ms)
+            try:
+                if send is not None:
+                    writer.write(send.encode())
+                    await writer.drain()
+                    response = await asyncio.wait_for(reader.read(4096), timeout=timeout)
+                latency_ms = round((time.perf_counter() - start) * 1000)
+            finally:
+                writer.close()
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(writer.wait_closed(), 2)
+            if send is None or expect is None or expect.encode() in response:
+                return CheckResult(up=True, latency_ms=latency_ms)
+            error = "expectation failed"
         except asyncio.TimeoutError:
             latency_ms = round((time.perf_counter() - start) * 1000)
-            error = "Connection timeout"
+            error = "Response timeout" if send is not None else "Connection timeout"
         except OSError as exc:
             latency_ms = round((time.perf_counter() - start) * 1000)
             error = type(exc).__name__
@@ -200,7 +211,10 @@ class Checker:
         assert self._client is not None
         logger.info("Checking %s [%s] (%s) every %ds", svc.name, svc.type, svc.url, svc.interval)
         while True:
-            result = await CHECKERS[svc.type](self._client, svc.url, config.timeout, config.retry)
+            result = await CHECKERS[svc.type](
+                self._client, svc.url, config.timeout, config.retry,
+                svc.send, svc.expect,
+            )
             ts = time.time()
             self._storage.record_check(
                 self._storage.upsert_service(svc.name, svc.url, svc.interval, svc.type),

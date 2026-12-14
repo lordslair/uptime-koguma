@@ -36,6 +36,8 @@ class ServiceConfig:
     url: str
     interval: int
     type: str = "http"
+    send: str | None = None    # optional TCP probe payload (type tcp only)
+    expect: str | None = None  # substring expected in the probe response
 
 
 @dataclass(frozen=True)
@@ -107,9 +109,23 @@ def load_config(path: str | Path) -> AppConfig:
                 raise ConfigError(
                     f"services[{i}] ({name}): 'url' must be tcp://host:port"
                 )
+        send = entry.get("send")
+        expect = entry.get("expect")
+        if (send is None) != (expect is None):
+            raise ConfigError(
+                f"services[{i}] ({name}): 'send' and 'expect' must be used together"
+            )
+        if send is not None and service_type != "tcp":
+            raise ConfigError(
+                f"services[{i}] ({name}): 'send'/'expect' are only supported with type tcp"
+            )
         if interval < MIN_INTERVAL:
             raise ConfigError(f"services[{i}] ({name}): interval must be >= {MIN_INTERVAL}s")
-        services.append(ServiceConfig(name=name, url=url, interval=interval, type=service_type))
+        services.append(ServiceConfig(
+            name=name, url=url, interval=interval, type=service_type,
+            send=str(send) if send is not None else None,
+            expect=str(expect) if expect is not None else None,
+        ))
 
     logger.info("Config loaded: %d service(s)", len(services))
     return AppConfig(timeout=timeout, retry=retry, services=tuple(services), title=title)

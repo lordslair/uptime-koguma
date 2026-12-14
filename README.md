@@ -35,7 +35,7 @@ services:
     interval: 60     # seconds between checks (minimum 5)
 ```
 
-- `name` must be unique; `url` scheme must match `type`: `http` (default) → `http://`/`https://`, `ws` → `ws://`/`wss://` (up = WebSocket handshake completes within timeout), `tcp` → `tcp://host:port` (up = port reachable)
+- `name` must be unique; `url` scheme must match `type`: `http` (default) → `http://`/`https://`, `ws` → `ws://`/`wss://` (up = WebSocket handshake completes within timeout), `tcp` → `tcp://host:port` (up = port reachable, or probe response contains `expect` when `send`/`expect` are set, e.g. Redis/Valkey `send: "PING\r\n"` / `expect: "+PONG"`)
 - A check is **up** on any 2xx–3xx response, **down** on 4xx–5xx, timeout or connection error
 - Invalid YAML is ignored: the last known-good config keeps running
 

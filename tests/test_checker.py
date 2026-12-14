@@ -177,6 +177,51 @@ class FakeWriter:
         return None
 
 
+class FakeReader:
+    def __init__(self, payload: bytes):
+        self.payload = payload
+
+    async def read(self, n: int) -> bytes:
+        data, self.payload = self.payload, b""
+        return data
+
+
+class FakeProbingWriter(FakeWriter):
+    def __init__(self):
+        super().__init__()
+        self.sent: list[bytes] = []
+
+    def write(self, data):
+        self.sent.append(data)
+
+    async def drain(self):
+        pass
+
+
+@pytest.fixture
+def install_tcp_connection(monkeypatch):
+    """install(outcome=None, payload=b"") -> state dict with the fake writer."""
+    def install(outcome=None, payload=b""):
+        writer = FakeProbingWriter()
+        reader = FakeReader(payload)
+
+        async def fake_open_connection(host, port):
+            if isinstance(outcome, Exception):
+                raise outcome
+            return reader, writer
+
+        monkeypatch.setattr(checker.asyncio, "open_connection", fake_open_connection)
+        return {"writer": writer, "reader": reader}
+    return install
+
+
+def run_tcp_probe(install, send, expect, outcome=None, payload=b""):
+    state = install(outcome, payload)
+    result = asyncio.run(
+        checker.check_tcp_once(None, "tcp://db:6379", 5.0, 0, send=send, expect=expect))
+    return result, state
+
+
 @pytest.fixture
 def install_open_connection(monkeypatch):
     def install(outcomes):
@@ -225,3 +270,45 @@ def test_tcp_retry_recovers(monkeypatch, install_open_connection):
         install_open_connection, [ConnectionRefusedError(), None], retry=1)
     assert result.up is True
     assert len(calls) == 2
+
+
+# ---- TCP probe (send/expect, e.g. Redis PING -> +PONG) ----
+
+def test_tcp_probe_up(install_tcp_connection):
+    result, state = run_tcp_probe(
+        install_tcp_connection, send="PING\r\n", expect="+PONG", payload=b"+PONG\r\n")
+    assert result.up is True
+    assert state["writer"].sent == [b"PING\r\n"]
+
+
+def test_tcp_probe_expectation_failed(install_tcp_connection):
+    result, _ = run_tcp_probe(
+        install_tcp_connection, send="PING\r\n", expect="+PONG", payload=b"+ERR unknown\r\n")
+    assert result.up is False
+    assert result.error == "expectation failed"
+
+
+def test_tcp_probe_empty_response(install_tcp_connection):
+    result, _ = run_tcp_probe(install_tcp_connection, send="PING\r\n", expect="+PONG")
+    assert result.up is False
+    assert result.error == "expectation failed"
+
+
+def test_tcp_probe_response_timeout(install_tcp_connection, monkeypatch):
+    async def hang(reader_self, n):
+        raise asyncio.TimeoutError()
+
+    monkeypatch.setattr(FakeReader, "read", hang)
+    result, _ = run_tcp_probe(install_tcp_connection, send="PING\r\n", expect="+PONG")
+    assert result.up is False
+    assert result.error == "Response timeout"
+
+
+def test_tcp_probe_auth_pipeline(install_tcp_connection):
+    """Pipelined AUTH + PING against a Redis-like server."""
+    result, state = run_tcp_probe(
+        install_tcp_connection,
+        send="AUTH secret\r\nPING\r\n", expect="+PONG",
+        payload=b"+OK\r\n+PONG\r\n")
+    assert result.up is True
+    assert state["writer"].sent == [b"AUTH secret\r\nPING\r\n"]
