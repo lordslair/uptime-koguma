@@ -176,6 +176,17 @@ def test_check_label_distinguishes_probe():
     assert checker.check_label(probe) == "tcp+probe"
 
 
+def test_checkers_share_worker_signature():
+    """Every checker must accept the exact call the worker makes:
+    (client, url, timeout, retry, send, expect) — regression guard."""
+    import inspect
+
+    worker_call = ["client", "url", "timeout", "retry", "send", "expect"]
+    for check_type, fn in checker.CHECKERS.items():
+        params = list(inspect.signature(fn).parameters)
+        assert params == worker_call, f"checker {check_type!r} signature drifted: {params}"
+
+
 # ---- TCP checks (mocked asyncio.open_connection) ----
 
 class FakeWriter:

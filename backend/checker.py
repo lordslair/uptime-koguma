@@ -31,8 +31,12 @@ class CheckResult:
 
 
 async def check_once(client: httpx.AsyncClient, url: str,
-                     timeout: float, retry: int) -> CheckResult:
-    """Run one HTTP check with optional extra attempts."""
+                     timeout: float, retry: int,
+                     send: str | None = None, expect: str | None = None) -> CheckResult:
+    """Run one HTTP check with optional extra attempts.
+
+    `send`/`expect` are accepted but unused, kept for uniform dispatch.
+    """
     attempts = 1 + max(0, retry)
     error: str | None = None
     latency_ms: int | None = None
@@ -52,10 +56,12 @@ async def check_once(client: httpx.AsyncClient, url: str,
     return CheckResult(up=False, latency_ms=latency_ms, error=error)
 
 
-async def check_ws_once(client, url: str, timeout: float, retry: int) -> CheckResult:
+async def check_ws_once(client, url: str, timeout: float, retry: int,
+                        send: str | None = None, expect: str | None = None) -> CheckResult:
     """WebSocket check: up when the handshake completes within timeout.
 
-    `client` is unused but kept for uniform dispatch with check_once.
+    `client` is unused but kept for uniform dispatch with check_once,
+    as are `send`/`expect`.
     """
     attempts = 1 + max(0, retry)
     error: str | None = None
