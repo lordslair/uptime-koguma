@@ -105,6 +105,11 @@ def test_status_type_badge_data(transport):
     assert by_name["Redis"]["probe"] is True
 
 
+def test_status_timing_header(transport):
+    r = call(transport[0], "/api/status")
+    assert float(r.headers["x-query-ms"]) >= 0
+
+
 def test_status_invalid_window(transport):
     r = call(transport[0], "/api/status?window=15m")
     assert r.status_code == 400

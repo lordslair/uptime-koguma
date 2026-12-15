@@ -48,6 +48,9 @@ class Storage:
         self._db = sqlite3.connect(path)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
+        # NORMAL + WAL: fsync only on checkpoints, avoids multi-second commit
+        # stalls on slow storage (e.g. network PVCs) while staying crash-safe
+        self._db.execute("PRAGMA synchronous=NORMAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.executescript(SCHEMA)

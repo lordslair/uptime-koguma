@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .storage import Storage, WINDOW_BUCKETS, WINDOW_SECONDS
@@ -32,10 +33,11 @@ def create_app(storage: Storage, frontend_dir: Path | None = None,
         return {"ready": True}
 
     @app.get("/api/status")
-    async def status(window: str = "24h") -> dict:
+    async def status(window: str = "24h") -> JSONResponse:
         if window not in WINDOW_BUCKETS:
             raise HTTPException(status_code=400, detail=f"window must be one of {', '.join(WINDOWS)}")
 
+        started = time.perf_counter()
         now = time.time()
         bucket_size, n_buckets = WINDOW_BUCKETS[window]
         services = []
@@ -58,12 +60,16 @@ def create_app(storage: Storage, frontend_dir: Path | None = None,
                 },
                 "bars": storage.window_bars(svc["id"], bucket_size, n_buckets, now),
             })
-        return {
-            "title": title_provider() if title_provider else "uptime-koguma",
-            "generated_at": now,
-            "window": window,
-            "services": services,
-        }
+        query_ms = (time.perf_counter() - started) * 1000
+        return JSONResponse(
+            content={
+                "title": title_provider() if title_provider else "uptime-koguma",
+                "generated_at": now,
+                "window": window,
+                "services": services,
+            },
+            headers={"X-Query-Ms": f"{query_ms:.1f}"},
+        )
 
     if frontend_dir is not None and frontend_dir.is_dir():
         app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")
