@@ -20,7 +20,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: koguma
-          image: ghcr.io/your-user/uptime-koguma:latest   # replace with your registry
+          image: your-user/uptime-koguma:edge   # replace with your Docker Hub user
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

@@ -79,7 +79,7 @@ frontend/
 
 ```bash
 make test          # run the test suite with the local venv
-make test-docker   # run it with Python 3.12 in a throwaway container
+make test-docker   # run it with Python 3.13 in a throwaway container
 ```
 
 ## Roadmap (v2)

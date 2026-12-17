@@ -11,10 +11,11 @@ One pod does everything (checks + API + static page). Manifests in this folder:
 
 ## Steps
 
-1. **Image**: published to GHCR by the CI (`publish` job) on every push to `main`,
-   as `ghcr.io/<owner>/uptime-koguma:latest` (plus a `sha-<commit>` tag).
+1. **Image**: published to Docker Hub by the CI (`build-push` job) on every push to `main`,
+   as `<dockerhub-user>/uptime-koguma:edge` (plus a `<short-commit>` tag).
+   Pushing a `v*` tag (e.g. `v1.2.3`) publishes `1.2.3`, `1.2` and `latest`.
 
-   Then set the image in `deployment.yaml` (default: `ghcr.io/your-user/uptime-koguma:latest`).
+   Then set the image in `deployment.yaml` (default: `your-user/uptime-koguma:edge`).
 
 2. **Edit `configmap.yaml`** with your services.
 
