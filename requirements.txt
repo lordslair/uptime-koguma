@@ -1,5 +1,5 @@
 httpx>=0.29.0,<1
 PyYAML>=6,<7
 websockets>=12
-fastapi>=0.110
+fastapi>=0.168.1
 uvicorn>=0.29
